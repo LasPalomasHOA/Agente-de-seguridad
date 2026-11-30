@@ -43,6 +43,13 @@ const FAQS_OPERATIVAS: FAQItem[] = [
     a: '1. Limpie el lente de la cámara y asegúrese de que el corbatín tenga iluminación adecuada.\n2. Si el código QR está roto, doblado o desgastado por el sol, utilice el botón "Búsqueda Manual" en la pantalla de inicio o escáner e ingrese el número visible (ej. C-105 o 70) o las placas vehiculares.',
   },
   {
+    id: 17,
+    categoria: 'sistema',
+    tag: 'Descarga Offline',
+    q: '¿Cómo descargo y actualizo los datos offline antes de iniciar un recorrido?',
+    a: '1. Descarga manual: En la pantalla de inicio, debajo de los botones principales, toca "Descargar" / "Actualizar" en la tarjeta "Respaldo para Recorridos". La app nunca descarga este paquete automáticamente; solo lo hace cuando tú lo presionas.\n2. Consumo mínimo: Guarda únicamente los datos esenciales de vehículos, corbatines, empresas, sanciones activas e ingresos activos (sin fotografías) y verifica cambios mediante ETag para no gastar datos si ya tienes la última versión.\n3. Ubicación fija: El archivo se almacena en una ruta interna protegida del dispositivo que no puede cambiarse.\n4. Comprobación sin conexión: Cuando estás offline durante un recorrido, la app busca únicamente entre los archivos locales del dispositivo y carga automáticamente el más reciente.',
+  },
+  {
     id: 3,
     categoria: 'acceso',
     tag: 'Sanción Activa',

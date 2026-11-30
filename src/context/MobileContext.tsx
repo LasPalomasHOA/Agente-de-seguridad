@@ -5,6 +5,12 @@ import { ReporteInfraccion } from '../types/reporte';
 import { CatalogoInfraccionRow, ReglamentoRow } from '../types/database';
 import { SupabaseService } from '../services/supabaseService';
 import {
+  syncLatestPatrolSnapshot,
+  ensurePatrolSnapshotLoaded,
+  PatrolSnapshotMeta,
+  SnapshotSyncResult,
+} from '../services/offlineSnapshotService';
+import {
   queueReportForSync,
   getPendingReports,
   saveCachedReports,
@@ -75,6 +81,9 @@ interface MobileContextType {
   pendingSyncCount: number;
   isSyncingOffline: boolean;
   isOnline: boolean;
+  snapshotMeta: PatrolSnapshotMeta | null;
+  isUpdatingSnapshot: boolean;
+  descargarSnapshotOffline: (force?: boolean) => Promise<SnapshotSyncResult>;
   toggleTheme: () => void;
   login: (usuario: string, contrasena: string) => Promise<boolean>;
   logout: () => void;
@@ -108,6 +117,21 @@ export const MobileProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [pendingSyncCount, setPendingSyncCount] = useState<number>(0);
   const [isSyncingOffline, setIsSyncingOffline] = useState<boolean>(false);
   const [isOnline, setIsOnline] = useState<boolean>(true);
+  const [snapshotMeta, setSnapshotMeta] = useState<PatrolSnapshotMeta | null>(null);
+  const [isUpdatingSnapshot, setIsUpdatingSnapshot] = useState<boolean>(false);
+
+  const descargarSnapshotOffline = useCallback(async (force = false): Promise<SnapshotSyncResult> => {
+    setIsUpdatingSnapshot(true);
+    try {
+      const res = await syncLatestPatrolSnapshot({ force });
+      if (res.meta) {
+        setSnapshotMeta(res.meta);
+      }
+      return res;
+    } finally {
+      setIsUpdatingSnapshot(false);
+    }
+  }, []);
 
   const agenteRef = React.useRef(agenteActual);
   useEffect(() => {
@@ -382,6 +406,9 @@ export const MobileProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
               // Sincronizar pendientes si hay conexión (una sola vez al montar)
               sincronizarPendientes();
+              ensurePatrolSnapshotLoaded().then((meta) => {
+                if (meta) setSnapshotMeta(meta);
+              });
             }
           } catch {}
         }
@@ -402,6 +429,12 @@ export const MobileProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
     const unsubNetState = subscribeToNetworkState((connected) => {
       setIsOnline(connected);
+      if (!connected) {
+        // Al estar offline, comprobar únicamente archivos locales y cargar el más reciente
+        ensurePatrolSnapshotLoaded().then((meta) => {
+          if (meta) setSnapshotMeta(meta);
+        });
+      }
     });
     const unsubCount = subscribeToPendingCount((count) => {
       setPendingSyncCount(count);
@@ -449,6 +482,9 @@ export const MobileProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       cargarReportes(true, officerNumericId);
       cargarCatalogo(false);
       sincronizarPendientes();
+      ensurePatrolSnapshotLoaded().then((meta) => {
+        if (meta) setSnapshotMeta(meta);
+      });
       return true;
     }
     return false;
@@ -745,6 +781,9 @@ export const MobileProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       pendingSyncCount,
       isSyncingOffline,
       isOnline,
+      snapshotMeta,
+      isUpdatingSnapshot,
+      descargarSnapshotOffline,
       toggleTheme,
       login,
       logout,
@@ -767,6 +806,9 @@ export const MobileProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       pendingSyncCount,
       isSyncingOffline,
       isOnline,
+      snapshotMeta,
+      isUpdatingSnapshot,
+      descargarSnapshotOffline,
       toggleTheme,
       login,
       logout,

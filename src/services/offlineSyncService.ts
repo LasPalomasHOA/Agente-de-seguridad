@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Network from 'expo-network';
 import { Platform, AppState, AppStateStatus } from 'react-native';
 import { ReporteInfraccion } from '../types/reporte';
+import { searchPatrolSnapshot } from './offlineSnapshotService';
 
 export const PENDING_REPORTS_KEY = 'hoa_offline_pending_reports';
 export const CACHED_REPORTS_KEY = 'hoa_offline_cached_reports';
@@ -538,6 +539,14 @@ function formatOfflineRecordAsLookupResult(record: OfflineVehicleRecord): any {
 export async function searchOfflineVehicleCatalog(query: string): Promise<any | null> {
   const clean = (query || '').trim();
   if (!clean) return null;
+
+  // 0. Consultar primero el paquete local fijo descargado para recorridos
+  try {
+    const snapshotMatch = await searchPatrolSnapshot(clean);
+    if (snapshotMatch) {
+      return snapshotMatch;
+    }
+  } catch { }
 
   const numMatch = clean.match(/\d+/);
   const targetNumber = numMatch ? String(parseInt(numMatch[0], 10)) : null;

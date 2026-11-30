@@ -59,8 +59,17 @@ const LiveClock = React.memo(function LiveClock() {
 });
 
 export default function HomeDashboard() {
-  const { agenteActual, reportes, refrescarReportesOptimizado, isOnline } = useMobile();
+  const {
+    agenteActual,
+    reportes,
+    refrescarReportesOptimizado,
+    isOnline,
+    snapshotMeta,
+    isUpdatingSnapshot,
+    descargarSnapshotOffline,
+  } = useMobile();
   const router = useRouter();
+  const [snapshotStatusMsg, setSnapshotStatusMsg] = useState<string | null>(null);
 
   const { refreshing, syncState, syncMessage, handleRefresh } = useSocialRefresh({
     onRefreshAction: refrescarReportesOptimizado,
@@ -145,6 +154,34 @@ export default function HomeDashboard() {
     });
   };
 
+  const handleDownloadOfflineData = async () => {
+    setSnapshotStatusMsg(null);
+    const res = await descargarSnapshotOffline(true);
+    if (res.offline) {
+      setSnapshotStatusMsg('Sin conexión. Se conserva el respaldo local más reciente.');
+    } else if (res.error) {
+      setSnapshotStatusMsg('No se pudo actualizar. Se conserva la versión local.');
+    } else if (res.updated) {
+      const kb = res.meta ? Math.max(1, Math.round(res.meta.byteSize / 1024)) : 0;
+      setSnapshotStatusMsg(`Respaldo actualizado (${res.meta?.vehicleCount ?? 0} vehículos, ${kb} KB).`);
+    } else if (res.upToDate) {
+      setSnapshotStatusMsg('Ya tienes el respaldo más reciente.');
+    }
+    setTimeout(() => setSnapshotStatusMsg(null), 4000);
+  };
+
+  const formattedSnapshotTime = useMemo(() => {
+    if (!snapshotMeta?.updatedAt) return null;
+    try {
+      return new Date(snapshotMeta.updatedAt).toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch {
+      return null;
+    }
+  }, [snapshotMeta]);
+
   return (
     <View style={{ flex: 1 }}>
       <SocialSyncPill state={syncState} message={syncMessage} />
@@ -161,396 +198,442 @@ export default function HomeDashboard() {
           />
         }
       >
-      {/* ─── 1. ANIMATED RESORT HERO BANNER WITH REAL OFFICER PROFILE ─── */}
-      <View style={styles.heroBannerContainer}>
-        <Animated.Image
-          source={RESORT_SLIDES[bgIndex]}
-          style={[
-            styles.heroBannerImg,
-            { opacity: fadeAnim },
-          ]}
-          resizeMode="cover"
-        />
-        <LinearGradient
-          colors={['rgba(13, 110, 95, 0.88)', 'rgba(15, 23, 42, 0.95)']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
+        {/* ─── 1. ANIMATED RESORT HERO BANNER WITH REAL OFFICER PROFILE ─── */}
+        <View style={styles.heroBannerContainer}>
+          <Animated.Image
+            source={RESORT_SLIDES[bgIndex]}
+            style={[
+              styles.heroBannerImg,
+              { opacity: fadeAnim },
+            ]}
+            resizeMode="cover"
+          />
+          <LinearGradient
+            colors={['rgba(13, 110, 95, 0.88)', 'rgba(15, 23, 42, 0.95)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
 
-        <View style={styles.heroBannerContent}>
-          {/* Left: Dynamic Officer Photo Avatar + Info */}
-          <View style={styles.heroLeftCol}>
-            <View style={styles.heroAvatarWrap}>
-              <Image
-                source={{ uri: agenteActual.avatarUrl || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&q=80&w=200' }}
-                style={styles.heroAvatarImg}
-                cachePolicy="memory-disk"
+          <View style={styles.heroBannerContent}>
+            {/* Left: Dynamic Officer Photo Avatar + Info */}
+            <View style={styles.heroLeftCol}>
+              <View style={styles.heroAvatarWrap}>
+                <Image
+                  source={{ uri: agenteActual.avatarUrl || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&q=80&w=200' }}
+                  style={styles.heroAvatarImg}
+                  cachePolicy="memory-disk"
+                />
+                <View style={styles.heroLiveDot} />
+              </View>
+
+              <View style={styles.heroTextCol}>
+                <ThemedText style={styles.heroWelcomeTitle}>
+                  Bienvenido, {firstName}
+                </ThemedText>
+                <ThemedText style={styles.heroWelcomeSubtitle} numberOfLines={1}>
+                  {agenteActual.turno} &bull; {agenteActual.zona}
+                </ThemedText>
+              </View>
+            </View>
+
+            {/* Right: Real-time Live Clock Pill */}
+            <LiveClock />
+          </View>
+        </View>
+
+        {/* ─── 2. BALANCED 2 HERO ACTION CARDS ─── */}
+        <View style={styles.heroActionsRow}>
+          {/* Card 1: Emerald QR Scanner */}
+          <Pressable
+            onPress={() => router.push('/scanner')}
+            style={({ pressed }) => [
+              styles.heroActionCardGreen,
+              pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
+            ]}
+          >
+            <View style={styles.heroActionIconBoxGreen}>
+              <Ionicons name="qr-code" size={28} color="#ffffff" />
+            </View>
+            <View style={styles.heroActionTextBox}>
+              <ThemedText style={styles.heroActionTitleGreen}>
+                INICIAR ESCANEO QR
+              </ThemedText>
+              <ThemedText style={styles.heroActionSubtitleGreen}>
+                Detección de corbatines vehiculares
+              </ThemedText>
+            </View>
+          </Pressable>
+
+          {/* Card 2: Slate Navy Manual Keypad */}
+          <Pressable
+            onPress={() => setShowManualInput(!showManualInput)}
+            style={({ pressed }) => [
+              styles.heroActionCardNavy,
+              pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
+            ]}
+          >
+            <View style={styles.heroActionIconBoxNavy}>
+              <Ionicons name="keypad" size={26} color="#38BDF8" />
+            </View>
+            <View style={styles.heroActionTextBox}>
+              <ThemedText style={styles.heroActionTitleNavy}>
+                INGRESO MANUAL
+              </ThemedText>
+              <ThemedText style={styles.heroActionSubtitleNavy}>
+                Búsqueda por número o placas
+              </ThemedText>
+            </View>
+          </Pressable>
+        </View>
+
+        {/* Manual Search Expandable Card */}
+        {showManualInput && (
+          <View style={styles.manualSearchBox}>
+            <ThemedText style={styles.manualSearchHeading}>Ingreso Rápido de Corbatín</ThemedText>
+            <View style={styles.manualSearchInputRow}>
+              <TextInput
+                placeholder="Ej. C-102 o 70"
+                placeholderTextColor="#94a3b8"
+                value={manualCode}
+                onChangeText={setManualCode}
+                style={styles.manualSearchInput}
+                autoCapitalize="characters"
+                onSubmitEditing={() => handleManualSearch()}
               />
-              <View style={styles.heroLiveDot} />
+              <Pressable
+                onPress={() => handleManualSearch()}
+                style={({ pressed }) => [
+                  styles.manualSearchSubmitBtn,
+                  pressed && { opacity: 0.9 },
+                ]}
+              >
+                <ThemedText style={styles.manualSearchSubmitBtnText}>Buscar</ThemedText>
+              </Pressable>
             </View>
-
-            <View style={styles.heroTextCol}>
-              <ThemedText style={styles.heroWelcomeTitle}>
-                Bienvenido, {firstName}
-              </ThemedText>
-              <ThemedText style={styles.heroWelcomeSubtitle} numberOfLines={1}>
-                {agenteActual.turno} &bull; {agenteActual.zona}
-              </ThemedText>
-            </View>
-          </View>
-
-          {/* Right: Real-time Live Clock Pill */}
-          <LiveClock />
-        </View>
-      </View>
-
-      {/* ─── 2. BALANCED 2 HERO ACTION CARDS ─── */}
-      <View style={styles.heroActionsRow}>
-        {/* Card 1: Emerald QR Scanner */}
-        <Pressable
-          onPress={() => router.push('/scanner')}
-          style={({ pressed }) => [
-            styles.heroActionCardGreen,
-            pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
-          ]}
-        >
-          <View style={styles.heroActionIconBoxGreen}>
-            <Ionicons name="qr-code" size={28} color="#ffffff" />
-          </View>
-          <View style={styles.heroActionTextBox}>
-            <ThemedText style={styles.heroActionTitleGreen}>
-              INICIAR ESCANEO QR
-            </ThemedText>
-            <ThemedText style={styles.heroActionSubtitleGreen}>
-              Detección de corbatines vehiculares
-            </ThemedText>
-          </View>
-        </Pressable>
-
-        {/* Card 2: Slate Navy Manual Keypad */}
-        <Pressable
-          onPress={() => setShowManualInput(!showManualInput)}
-          style={({ pressed }) => [
-            styles.heroActionCardNavy,
-            pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
-          ]}
-        >
-          <View style={styles.heroActionIconBoxNavy}>
-            <Ionicons name="keypad" size={26} color="#38BDF8" />
-          </View>
-          <View style={styles.heroActionTextBox}>
-            <ThemedText style={styles.heroActionTitleNavy}>
-              INGRESO MANUAL
-            </ThemedText>
-            <ThemedText style={styles.heroActionSubtitleNavy}>
-              Búsqueda por número o placas
-            </ThemedText>
-          </View>
-        </Pressable>
-      </View>
-
-      {/* Manual Search Expandable Card */}
-      {showManualInput && (
-        <View style={styles.manualSearchBox}>
-          <ThemedText style={styles.manualSearchHeading}>Ingreso Rápido de Corbatín</ThemedText>
-          <View style={styles.manualSearchInputRow}>
-            <TextInput
-              placeholder="Ej. C-102 o 70"
-              placeholderTextColor="#94a3b8"
-              value={manualCode}
-              onChangeText={setManualCode}
-              style={styles.manualSearchInput}
-              autoCapitalize="characters"
-              onSubmitEditing={() => handleManualSearch()}
-            />
-            <Pressable
-              onPress={() => handleManualSearch()}
-              style={({ pressed }) => [
-                styles.manualSearchSubmitBtn,
-                pressed && { opacity: 0.9 },
-              ]}
-            >
-              <ThemedText style={styles.manualSearchSubmitBtnText}>Buscar</ThemedText>
-            </Pressable>
-          </View>
-          {!isOnline && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
-              <Ionicons name="cloud-offline" size={13} color="#B45309" style={{ marginRight: 5 }} />
-              <ThemedText style={{ fontSize: 11, color: '#B45309', fontWeight: '600' }}>
-                Modo sin conexión: Búsqueda disponible para vehículos consultados previamente
-              </ThemedText>
-            </View>
-          )}
-        </View>
-      )}
-
-      {/* ─── 3. STATS & RECENT REPORTS SECTION ─── */}
-      <View style={styles.bottomSectionGrid}>
-        {/* KPI Cards Column */}
-        <View style={styles.summaryCol}>
-          <ThemedText style={styles.sectionHeaderTitle}>Resumen Operativo</ThemedText>
-          <View style={styles.summaryCardList}>
-            {/* KPI 1: Royal Blue */}
-            <View style={styles.kpiCard}>
-              <View style={styles.kpiIconBoxBlue}>
-                <Ionicons name="documents" size={20} color="#2563EB" />
-              </View>
-              <View>
-                <ThemedText style={styles.kpiNumber}>{reportesHoyCount}</ThemedText>
-                <ThemedText style={styles.kpiLabel}>Reportes Hoy</ThemedText>
-              </View>
-            </View>
-
-            {/* KPI 2: Amber Orange */}
-            <View style={styles.kpiCard}>
-              <View style={styles.kpiIconBoxOrange}>
-                <Ionicons name="time" size={20} color="#D97706" />
-              </View>
-              <View>
-                <ThemedText style={styles.kpiNumber}>{pendientesCount}</ThemedText>
-                <ThemedText style={styles.kpiLabel}>Pendientes de Envío</ThemedText>
-              </View>
-            </View>
-
-            {/* KPI 3: Emerald Green */}
-            <View style={styles.kpiCard}>
-              <View style={styles.kpiIconBoxGreen}>
-                <Ionicons name="shield-checkmark" size={20} color="#059669" />
-              </View>
-              <View>
-                <ThemedText style={styles.kpiNumber}>{aprobadosCount}</ThemedText>
-                <ThemedText style={styles.kpiLabel}>Dictaminados HOA</ThemedText>
-              </View>
-            </View>
-          </View>
-        </View>
-
-        {/* Recent Reports List Column */}
-        <View style={styles.reportsCol}>
-          <View style={styles.reportsColHeader}>
-            <ThemedText style={styles.sectionHeaderTitle}>Reportes Recientes</ThemedText>
-            <Pressable onPress={() => router.push('/reports')}>
-              <ThemedText style={styles.seeAllLink}>Ver todos &rarr;</ThemedText>
-            </Pressable>
-          </View>
-
-          <View style={styles.reportItemList}>
-            {misReportes.slice(0, 3).map((rep) => {
-              const statusMeta = getReportStatusMeta(rep.estado, rep.isOfflinePending);
-
-              return (
-                <Pressable
-                  key={rep.id}
-                  onPress={() => handleOpenReportModal(rep)}
-                  style={({ pressed }) => [
-                    styles.reportCardRow,
-                    pressed && { opacity: 0.9, backgroundColor: '#F8FAFC' },
-                  ]}
-                >
-                  <View style={styles.reportCardLeft}>
-                    <View style={styles.reportDocIconBox}>
-                      <Ionicons name="document-text-outline" size={18} color="#2563EB" />
-                    </View>
-                    <View style={{ gap: 2 }}>
-                      <ThemedText style={styles.reportCardFolio}>
-                        Folio: {rep.folio}
-                      </ThemedText>
-                      <ThemedText style={styles.reportCardDesc} numberOfLines={1}>
-                        {rep.descripcion || rep.infraccionCodigo || 'Incidente en predio'}
-                      </ThemedText>
-                    </View>
-                  </View>
-
-                  <View style={[styles.statusBadgePill, { backgroundColor: statusMeta.bgColor }]}>
-                    <ThemedText style={[styles.statusBadgeText, { color: statusMeta.color }]}>
-                      {statusMeta.shortLabel}
-                    </ThemedText>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-      </View>
-
-      {/* ─── 4. INTERACTIVE REPORT INSPECTION MODAL ─── */}
-      {selectedReport && (
-        <Modal
-          visible={!!selectedReport}
-          transparent
-          animationType="fade"
-          onRequestClose={() => {
-            if (zoomPhoto) {
-              setZoomPhoto(null);
-            } else {
-              setSelectedReport(null);
-            }
-          }}
-        >
-          <View style={styles.modalOverlay}>
-            {zoomPhoto ? (
-              <View style={styles.modalContentCard}>
-                {/* Header del visor con la misma estética del expediente */}
-                <View style={styles.modalHeaderRow}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-                    <View style={styles.lightboxIconBadge}>
-                      <Ionicons name="camera" size={18} color="#0D6E5F" />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <ThemedText style={styles.modalFolioTitle}>Evidencia Fotográfica</ThemedText>
-                      <ThemedText style={styles.lightboxSubTitle} numberOfLines={1}>
-                        Folio {selectedReport.folio} &bull; {selectedReport.infraccionCodigo}
-                      </ThemedText>
-                    </View>
-                  </View>
-                  <Pressable onPress={() => setZoomPhoto(null)} style={styles.lightboxCloseIconBtn}>
-                    <Ionicons name="close" size={20} color="#475569" />
-                  </Pressable>
-                </View>
-
-                {/* Marco de imagen con fondo oscuro contenido y bordes redondeados */}
-                <View style={styles.lightboxStageBox}>
-                  <Image
-                    source={{ uri: zoomPhoto }}
-                    style={styles.lightboxStageImage}
-                    contentFit="contain"
-                    cachePolicy="memory-disk"
-                  />
-                  <View style={styles.lightboxStagePill}>
-                    <Ionicons name="shield-checkmark" size={12} color="#10B981" />
-                    <ThemedText style={styles.lightboxStagePillText}>Evidencia Oficial HOA</ThemedText>
-                  </View>
-                </View>
-
-                {/* Franja informativa inferior */}
-                <View style={styles.lightboxMetaStrip}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-                    <Ionicons name="location-outline" size={14} color="#0D6E5F" />
-                    <ThemedText style={styles.lightboxMetaText} numberOfLines={1}>
-                      {selectedReport.lugar || 'Zona Residencial'}
-                    </ThemedText>
-                  </View>
-                  <ThemedText style={styles.lightboxMetaDate}>
-                    {selectedReport.fecha} &bull; {selectedReport.hora} hrs
-                  </ThemedText>
-                </View>
-
-                <View style={styles.modalFooterActions}>
-                  <Pressable
-                    onPress={() => setZoomPhoto(null)}
-                    style={[styles.modalClosePrimaryBtn, { flexDirection: 'row', gap: 6 }]}
-                  >
-                    <Ionicons name="arrow-back" size={16} color="#ffffff" />
-                    <ThemedText style={styles.modalClosePrimaryBtnText}>Volver al Expediente</ThemedText>
-                  </Pressable>
-                </View>
-              </View>
-            ) : (
-              <View style={styles.modalContentCard}>
-                <View style={styles.modalHeaderRow}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Ionicons name="document-text" size={22} color="#0D6E5F" />
-                    <ThemedText style={styles.modalFolioTitle}>
-                      Detalle del Folio {selectedReport.folio}
-                    </ThemedText>
-                  </View>
-                  <Pressable onPress={() => setSelectedReport(null)} style={styles.modalCloseBtn}>
-                    <Ionicons name="close" size={20} color="#64748B" />
-                  </Pressable>
-                </View>
-
-                <ScrollView style={{ maxHeight: 350 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-                  <View style={styles.modalBody}>
-                    <View style={styles.modalFieldBox}>
-                      <ThemedText style={styles.modalFieldLabel}>INFRACCIÓN REGISTRADA</ThemedText>
-                      <ThemedText style={styles.modalFieldValueBold}>
-                        {selectedReport.infraccionCodigo}
-                      </ThemedText>
-                    </View>
-
-                    <View style={styles.modalFieldBox}>
-                      <ThemedText style={styles.modalFieldLabel}>UBICACIÓN DEL INCIDENTE</ThemedText>
-                      <ThemedText style={styles.modalFieldValue}>
-                        {selectedReport.lugar}
-                      </ThemedText>
-                    </View>
-
-                    <View style={styles.modalFieldBox}>
-                      <ThemedText style={styles.modalFieldLabel}>OBSERVACIONES DE CAMPO</ThemedText>
-                      <ThemedText style={styles.modalFieldValue}>
-                        {selectedReport.descripcion}
-                      </ThemedText>
-                    </View>
-
-                    <View style={styles.modalFieldBox}>
-                      <ThemedText style={styles.modalFieldLabel}>FECHA Y HORA</ThemedText>
-                      <ThemedText style={styles.modalFieldValue}>
-                        {selectedReport.fecha} &bull; {selectedReport.hora} hrs
-                      </ThemedText>
-                    </View>
-
-                    {selectedReport.evidencias && selectedReport.evidencias.length > 0 && (
-                      <View style={styles.modalFieldBox}>
-                        <ThemedText style={styles.modalFieldLabel}>
-                          EVIDENCIAS FOTOGRÁFICAS ({selectedReport.evidencias.length}) - TOCAR PARA AMPLIAR
-                        </ThemedText>
-                        <View style={styles.modalPhotosRow}>
-                          {selectedReport.evidencias.map((ev: Evidencia) => (
-                            ev.fotoUrl ? (
-                              <Pressable
-                                key={ev.id}
-                                hitSlop={8}
-                                onPress={() => setZoomPhoto(ev.fotoUrl)}
-                                style={({ pressed }) => [
-                                  styles.modalPhotoThumbWrap,
-                                  pressed && { opacity: 0.85, transform: [{ scale: 0.96 }] },
-                                ]}
-                              >
-                                <View pointerEvents="none">
-                                  <Image source={{ uri: ev.fotoUrl }} style={styles.modalPhotoThumb} cachePolicy="memory-disk" />
-                                  <View style={styles.zoomCornerBadge}>
-                                    <Ionicons name="expand" size={11} color="#ffffff" />
-                                  </View>
-                                </View>
-                              </Pressable>
-                            ) : (
-                              <View
-                                key={ev.id}
-                                style={[
-                                  styles.modalPhotoThumb,
-                                  { backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' },
-                                ]}
-                              >
-                                {loadingPhotos ? (
-                                  <ActivityIndicator size="small" color="#0D6E5F" />
-                                ) : (
-                                  <Ionicons name="image-outline" size={20} color="#94A3B8" />
-                                )}
-                              </View>
-                            )
-                          ))}
-                        </View>
-                      </View>
-                    )}
-                  </View>
-                </ScrollView>
-
-                <View style={styles.modalFooterActions}>
-                  <Pressable
-                    onPress={() => setSelectedReport(null)}
-                    style={styles.modalClosePrimaryBtn}
-                  >
-                    <ThemedText style={styles.modalClosePrimaryBtnText}>Cerrar Expediente</ThemedText>
-                  </Pressable>
-                </View>
+            {!isOnline && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
+                <Ionicons name="cloud-offline" size={13} color="#B45309" style={{ marginRight: 5 }} />
+                <ThemedText style={{ fontSize: 11, color: '#B45309', fontWeight: '600' }}>
+                  Modo sin conexión: Búsqueda disponible para vehículos consultados previamente
+                </ThemedText>
               </View>
             )}
           </View>
-        </Modal>
-      )}
-    </ScrollView>
-  </View>
+        )}
+
+      {/* ─── RESPALDO OFFLINE PARA RECORRIDOS ─── */}
+      <View style={styles.offlinePackCard}>
+        <View style={styles.offlinePackLeft}>
+          <View style={[styles.offlinePackIconBox, !snapshotMeta && { backgroundColor: '#FEF3C7' }]}>
+            <Ionicons
+              name={snapshotMeta ? 'cloud-done' : 'cloud-download'}
+              size={20}
+              color={snapshotMeta ? '#0D6E5F' : '#D97706'}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <ThemedText style={styles.offlinePackTitle}>
+              Respaldo para Recorridos
+            </ThemedText>
+            <ThemedText style={styles.offlinePackSubtitle} numberOfLines={2}>
+              {snapshotStatusMsg
+                ? snapshotStatusMsg
+                : snapshotMeta
+                  ? `${snapshotMeta.vehicleCount} vehículos · ${Math.max(1, Math.round(snapshotMeta.byteSize / 1024))} KB${formattedSnapshotTime ? ` · Act. ${formattedSnapshotTime}` : ''}`
+                  : 'Descarga los datos esenciales para trabajar sin internet'}
+            </ThemedText>
+          </View>
+        </View>
+
+        <Pressable
+          onPress={handleDownloadOfflineData}
+          disabled={isUpdatingSnapshot}
+          style={({ pressed }) => [
+            styles.offlinePackBtn,
+            isUpdatingSnapshot && { opacity: 0.7 },
+            pressed && { opacity: 0.88, transform: [{ scale: 0.97 }] },
+          ]}
+        >
+          {isUpdatingSnapshot ? (
+            <ActivityIndicator size="small" color="#ffffff" />
+          ) : (
+            <>
+              <Ionicons name={snapshotMeta ? 'refresh' : 'download-outline'} size={15} color="#ffffff" />
+              <ThemedText style={styles.offlinePackBtnText}>
+                {snapshotMeta ? 'Actualizar' : 'Descargar'}
+              </ThemedText>
+            </>
+          )}
+        </Pressable>
+      </View>
+
+      {/* ─── 3. STATS & RECENT REPORTS SECTION ─── */}
+        <View style={styles.bottomSectionGrid}>
+          {/* KPI Cards Column */}
+          <View style={styles.summaryCol}>
+            <ThemedText style={styles.sectionHeaderTitle}>Resumen Operativo</ThemedText>
+            <View style={styles.summaryCardList}>
+              {/* KPI 1: Royal Blue */}
+              <View style={styles.kpiCard}>
+                <View style={styles.kpiIconBoxBlue}>
+                  <Ionicons name="documents" size={20} color="#2563EB" />
+                </View>
+                <View>
+                  <ThemedText style={styles.kpiNumber}>{reportesHoyCount}</ThemedText>
+                  <ThemedText style={styles.kpiLabel}>Reportes Hoy</ThemedText>
+                </View>
+              </View>
+
+              {/* KPI 2: Amber Orange */}
+              <View style={styles.kpiCard}>
+                <View style={styles.kpiIconBoxOrange}>
+                  <Ionicons name="time" size={20} color="#D97706" />
+                </View>
+                <View>
+                  <ThemedText style={styles.kpiNumber}>{pendientesCount}</ThemedText>
+                  <ThemedText style={styles.kpiLabel}>Pendientes de Envío</ThemedText>
+                </View>
+              </View>
+
+              {/* KPI 3: Emerald Green */}
+              <View style={styles.kpiCard}>
+                <View style={styles.kpiIconBoxGreen}>
+                  <Ionicons name="shield-checkmark" size={20} color="#059669" />
+                </View>
+                <View>
+                  <ThemedText style={styles.kpiNumber}>{aprobadosCount}</ThemedText>
+                  <ThemedText style={styles.kpiLabel}>Dictaminados HOA</ThemedText>
+                </View>
+              </View>
+            </View>
+          </View>
+
+          {/* Recent Reports List Column */}
+          <View style={styles.reportsCol}>
+            <View style={styles.reportsColHeader}>
+              <ThemedText style={styles.sectionHeaderTitle}>Reportes Recientes</ThemedText>
+              <Pressable onPress={() => router.push('/reports')}>
+                <ThemedText style={styles.seeAllLink}>Ver todos &rarr;</ThemedText>
+              </Pressable>
+            </View>
+
+            <View style={styles.reportItemList}>
+              {misReportes.slice(0, 3).map((rep) => {
+                const statusMeta = getReportStatusMeta(rep.estado, rep.isOfflinePending);
+
+                return (
+                  <Pressable
+                    key={rep.id}
+                    onPress={() => handleOpenReportModal(rep)}
+                    style={({ pressed }) => [
+                      styles.reportCardRow,
+                      pressed && { opacity: 0.9, backgroundColor: '#F8FAFC' },
+                    ]}
+                  >
+                    <View style={styles.reportCardLeft}>
+                      <View style={styles.reportDocIconBox}>
+                        <Ionicons name="document-text-outline" size={18} color="#2563EB" />
+                      </View>
+                      <View style={{ gap: 2 }}>
+                        <ThemedText style={styles.reportCardFolio}>
+                          Folio: {rep.folio}
+                        </ThemedText>
+                        <ThemedText style={styles.reportCardDesc} numberOfLines={1}>
+                          {rep.descripcion || rep.infraccionCodigo || 'Incidente en predio'}
+                        </ThemedText>
+                      </View>
+                    </View>
+
+                    <View style={[styles.statusBadgePill, { backgroundColor: statusMeta.bgColor }]}>
+                      <ThemedText style={[styles.statusBadgeText, { color: statusMeta.color }]}>
+                        {statusMeta.shortLabel}
+                      </ThemedText>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </View>
+
+        {/* ─── 4. INTERACTIVE REPORT INSPECTION MODAL ─── */}
+        {selectedReport && (
+          <Modal
+            visible={!!selectedReport}
+            transparent
+            animationType="fade"
+            onRequestClose={() => {
+              if (zoomPhoto) {
+                setZoomPhoto(null);
+              } else {
+                setSelectedReport(null);
+              }
+            }}
+          >
+            <View style={styles.modalOverlay}>
+              {zoomPhoto ? (
+                <View style={styles.modalContentCard}>
+                  {/* Header del visor con la misma estética del expediente */}
+                  <View style={styles.modalHeaderRow}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                      <View style={styles.lightboxIconBadge}>
+                        <Ionicons name="camera" size={18} color="#0D6E5F" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <ThemedText style={styles.modalFolioTitle}>Evidencia Fotográfica</ThemedText>
+                        <ThemedText style={styles.lightboxSubTitle} numberOfLines={1}>
+                          Folio {selectedReport.folio} &bull; {selectedReport.infraccionCodigo}
+                        </ThemedText>
+                      </View>
+                    </View>
+                    <Pressable onPress={() => setZoomPhoto(null)} style={styles.lightboxCloseIconBtn}>
+                      <Ionicons name="close" size={20} color="#475569" />
+                    </Pressable>
+                  </View>
+
+                  {/* Marco de imagen con fondo oscuro contenido y bordes redondeados */}
+                  <View style={styles.lightboxStageBox}>
+                    <Image
+                      source={{ uri: zoomPhoto }}
+                      style={styles.lightboxStageImage}
+                      contentFit="contain"
+                      cachePolicy="memory-disk"
+                    />
+                    <View style={styles.lightboxStagePill}>
+                      <Ionicons name="shield-checkmark" size={12} color="#10B981" />
+                      <ThemedText style={styles.lightboxStagePillText}>Evidencia Oficial HOA</ThemedText>
+                    </View>
+                  </View>
+
+                  {/* Franja informativa inferior */}
+                  <View style={styles.lightboxMetaStrip}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                      <Ionicons name="location-outline" size={14} color="#0D6E5F" />
+                      <ThemedText style={styles.lightboxMetaText} numberOfLines={1}>
+                        {selectedReport.lugar || 'Zona Residencial'}
+                      </ThemedText>
+                    </View>
+                    <ThemedText style={styles.lightboxMetaDate}>
+                      {selectedReport.fecha} &bull; {selectedReport.hora} hrs
+                    </ThemedText>
+                  </View>
+
+                  <View style={styles.modalFooterActions}>
+                    <Pressable
+                      onPress={() => setZoomPhoto(null)}
+                      style={[styles.modalClosePrimaryBtn, { flexDirection: 'row', gap: 6 }]}
+                    >
+                      <Ionicons name="arrow-back" size={16} color="#ffffff" />
+                      <ThemedText style={styles.modalClosePrimaryBtnText}>Volver al Expediente</ThemedText>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : (
+                <View style={styles.modalContentCard}>
+                  <View style={styles.modalHeaderRow}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <Ionicons name="document-text" size={22} color="#0D6E5F" />
+                      <ThemedText style={styles.modalFolioTitle}>
+                        Detalle del Folio {selectedReport.folio}
+                      </ThemedText>
+                    </View>
+                    <Pressable onPress={() => setSelectedReport(null)} style={styles.modalCloseBtn}>
+                      <Ionicons name="close" size={20} color="#64748B" />
+                    </Pressable>
+                  </View>
+
+                  <ScrollView style={{ maxHeight: 350 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                    <View style={styles.modalBody}>
+                      <View style={styles.modalFieldBox}>
+                        <ThemedText style={styles.modalFieldLabel}>INFRACCIÓN REGISTRADA</ThemedText>
+                        <ThemedText style={styles.modalFieldValueBold}>
+                          {selectedReport.infraccionCodigo}
+                        </ThemedText>
+                      </View>
+
+                      <View style={styles.modalFieldBox}>
+                        <ThemedText style={styles.modalFieldLabel}>UBICACIÓN DEL INCIDENTE</ThemedText>
+                        <ThemedText style={styles.modalFieldValue}>
+                          {selectedReport.lugar}
+                        </ThemedText>
+                      </View>
+
+                      <View style={styles.modalFieldBox}>
+                        <ThemedText style={styles.modalFieldLabel}>OBSERVACIONES DE CAMPO</ThemedText>
+                        <ThemedText style={styles.modalFieldValue}>
+                          {selectedReport.descripcion}
+                        </ThemedText>
+                      </View>
+
+                      <View style={styles.modalFieldBox}>
+                        <ThemedText style={styles.modalFieldLabel}>FECHA Y HORA</ThemedText>
+                        <ThemedText style={styles.modalFieldValue}>
+                          {selectedReport.fecha} &bull; {selectedReport.hora} hrs
+                        </ThemedText>
+                      </View>
+
+                      {selectedReport.evidencias && selectedReport.evidencias.length > 0 && (
+                        <View style={styles.modalFieldBox}>
+                          <ThemedText style={styles.modalFieldLabel}>
+                            EVIDENCIAS FOTOGRÁFICAS ({selectedReport.evidencias.length}) - TOCAR PARA AMPLIAR
+                          </ThemedText>
+                          <View style={styles.modalPhotosRow}>
+                            {selectedReport.evidencias.map((ev: Evidencia) => (
+                              ev.fotoUrl ? (
+                                <Pressable
+                                  key={ev.id}
+                                  hitSlop={8}
+                                  onPress={() => setZoomPhoto(ev.fotoUrl)}
+                                  style={({ pressed }) => [
+                                    styles.modalPhotoThumbWrap,
+                                    pressed && { opacity: 0.85, transform: [{ scale: 0.96 }] },
+                                  ]}
+                                >
+                                  <View pointerEvents="none">
+                                    <Image source={{ uri: ev.fotoUrl }} style={styles.modalPhotoThumb} cachePolicy="memory-disk" />
+                                    <View style={styles.zoomCornerBadge}>
+                                      <Ionicons name="expand" size={11} color="#ffffff" />
+                                    </View>
+                                  </View>
+                                </Pressable>
+                              ) : (
+                                <View
+                                  key={ev.id}
+                                  style={[
+                                    styles.modalPhotoThumb,
+                                    { backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' },
+                                  ]}
+                                >
+                                  {loadingPhotos ? (
+                                    <ActivityIndicator size="small" color="#0D6E5F" />
+                                  ) : (
+                                    <Ionicons name="image-outline" size={20} color="#94A3B8" />
+                                  )}
+                                </View>
+                              )
+                            ))}
+                          </View>
+                        </View>
+                      )}
+                    </View>
+                  </ScrollView>
+
+                  <View style={styles.modalFooterActions}>
+                    <Pressable
+                      onPress={() => setSelectedReport(null)}
+                      style={styles.modalClosePrimaryBtn}
+                    >
+                      <ThemedText style={styles.modalClosePrimaryBtnText}>Cerrar Expediente</ThemedText>
+                    </Pressable>
+                  </View>
+                </View>
+              )}
+            </View>
+          </Modal>
+        )}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -1083,5 +1166,66 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#64748B',
     fontWeight: '700',
+  },
+  offlinePackCard: {
+    width: '100%',
+    marginTop: 14,
+    marginBottom: 14,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  offlinePackLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  offlinePackIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: '#ECFDF5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  offlinePackTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  offlinePackSubtitle: {
+    fontSize: 11.5,
+    color: '#64748B',
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  offlinePackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#0D6E5F',
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 10,
+    minWidth: 102,
+  },
+  offlinePackBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '800',
   },
 });
