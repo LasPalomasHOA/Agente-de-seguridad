@@ -588,13 +588,14 @@ const normalizeSancionesActivas = (sanciones: any[]): SancionDbRow[] =>
 const syncExpiredVehicleStatus = (
   vehiculo: VehiculoRow | null | undefined,
   sancionesActivas: SancionDbRow[],
-  reglasReincidencia: ReglaReincidenciaRow[] = []
+  reglasReincidencia: ReglaReincidenciaRow[] = [],
+  totalSancionesCount?: number
 ): void => {
+  const knownSanctionsCount = Math.max(sancionesActivas?.length || 0, totalSancionesCount || 0);
   if (
     !vehiculo?.id_vehiculo ||
     String(vehiculo.estatus_acceso || '').toLowerCase() !== 'suspendido' ||
-    !sancionesActivas ||
-    sancionesActivas.length === 0
+    knownSanctionsCount === 0
   ) {
     return;
   }
@@ -604,7 +605,6 @@ const syncExpiredVehicleStatus = (
     const regla = reglasReincidencia.find((r) => r.numero_falta === nivel);
     const h = regla?.horas_suspension ?? defaultHorasSuspension(nivel);
     if (h === -1 || nivel >= 4 || (Boolean(regla?.requiere_administrador) && !regla?.permite_acceso)) return true;
-    if (regla !== undefined && !regla.permite_acceso) return true;
     if (s.fecha_fin) {
       const finMs = parseSqlUtcDate(s.fecha_fin);
       return !isNaN(finMs) && nowMs < finMs;
@@ -613,6 +613,7 @@ const syncExpiredVehicleStatus = (
       const inicioMs = parseSqlUtcDate(s.fecha_inicio || (s as any).created_at);
       return nowMs < inicioMs + h * 60 * 60 * 1000;
     }
+    if (regla !== undefined && !regla.permite_acceso) return true;
     return false;
   });
 
@@ -902,10 +903,11 @@ export const ApiService = {
             }
 
             cachedResult.ultimoAcceso = liveAcceso || cachedResult.ultimoAcceso || null;
+            const totalLiveSanciones = Array.isArray(liveSanciones) ? liveSanciones.length : 0;
             if (Array.isArray(liveSanciones)) {
               cachedResult.sancionesActivas = normalizeSancionesActivas(liveSanciones);
             }
-            syncExpiredVehicleStatus(cachedResult.vehiculo, cachedResult.sancionesActivas || [], liveReglas);
+            syncExpiredVehicleStatus(cachedResult.vehiculo, cachedResult.sancionesActivas || [], liveReglas, totalLiveSanciones);
           } catch { }
 
           return cachedResult;
@@ -1197,7 +1199,7 @@ export const ApiService = {
         this.getReglasReincidencia().catch(() => []),
       ]);
       const sancionesActivas = normalizeSancionesActivas(todasSanciones || []);
-      syncExpiredVehicleStatus(vehiculoRow, sancionesActivas, reglasActuales);
+      syncExpiredVehicleStatus(vehiculoRow, sancionesActivas, reglasActuales, (todasSanciones || []).length);
 
       const result: CorbatinLookupResult = {
         corbatin: corbatinRow,
