@@ -30,8 +30,9 @@ function DashboardShell() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
-  // Breakpoint: Desktop / horizontal tablet >= 768px
+  // Breakpoint: Desktop / horizontal tablet >= 768px; Compact phones (e.g. Galaxy S10 360dp) < 390px
   const isDesktop = width >= 768;
+  const isCompact = width < 390;
 
   const NAV_ITEMS = [
     { id: '/', label: 'Inicio', icon: 'home-outline', activeIcon: 'home' },
@@ -172,31 +173,53 @@ function DashboardShell() {
       <View style={[styles.contentColumn, isDesktop && { paddingTop: insets.top }]}>
         {/* Mobile Header (< 768px) - Extendido detrás de la StatusBar con padding seguro */}
         {!isDesktop && (
-          <View style={[styles.mobileTopBar, { paddingTop: Math.max(insets.top, 12), paddingBottom: 10 }]}>
+          <View
+            style={[
+              styles.mobileTopBar,
+              isCompact && styles.mobileTopBarCompact,
+              { paddingTop: Math.max(insets.top, 10), paddingBottom: isCompact ? 8 : 10 },
+            ]}
+          >
             <View style={styles.mobileTopLeft}>
               <Image
                 source={require('@/assets/images/lp-logo.png')}
-                style={styles.mobileTopLogoImg}
+                style={[styles.mobileTopLogoImg, isCompact && styles.mobileTopLogoImgCompact]}
                 contentFit="contain"
               />
             </View>
 
-            <View style={styles.mobileTopRight}>
+            <View style={[styles.mobileTopRight, isCompact && { gap: 5 }]}>
               {/* Online / Offline Status Pill */}
-              <View style={[styles.networkStatusPill, !isOnline && styles.networkStatusPillOffline]}>
+              <View
+                style={[
+                  styles.networkStatusPill,
+                  isCompact && styles.networkStatusPillCompact,
+                  !isOnline && styles.networkStatusPillOffline,
+                ]}
+              >
                 <Ionicons
                   name={isOnline ? 'cellular' : 'cloud-offline'}
-                  size={12}
+                  size={isCompact ? 11 : 12}
                   color={isOnline ? '#0D6E5F' : '#D97706'}
                 />
-                <ThemedText style={[styles.networkStatusText, !isOnline && styles.networkStatusTextOffline]}>
+                <ThemedText
+                  style={[
+                    styles.networkStatusText,
+                    isCompact && { fontSize: 10 },
+                    !isOnline && styles.networkStatusTextOffline,
+                  ]}
+                  numberOfLines={1}
+                >
                   {isOnline ? 'En línea' : 'Sin red'}
                 </ThemedText>
               </View>
 
-              <View style={styles.officerDutyPill}>
+              <View style={[styles.officerDutyPill, isCompact && styles.officerDutyPillCompact]}>
                 <View style={[styles.liveDot, !isOnline && styles.liveDotOffline]} />
-                <ThemedText style={styles.officerDutyText}>
+                <ThemedText
+                  style={[styles.officerDutyText, isCompact && { fontSize: 10.5 }]}
+                  numberOfLines={1}
+                >
                   {getShortName(agenteActual?.nombre)}
                 </ThemedText>
               </View>
@@ -204,10 +227,11 @@ function DashboardShell() {
                 onPress={logout}
                 style={({ pressed }) => [
                   styles.mobileLogoutBtn,
+                  isCompact && { width: 30, height: 30, borderRadius: 8 },
                   pressed && { opacity: 0.7 },
                 ]}
               >
-                <Ionicons name="log-out-outline" size={18} color="#DC2626" />
+                <Ionicons name="log-out-outline" size={isCompact ? 16 : 18} color="#DC2626" />
               </Pressable>
             </View>
           </View>
@@ -541,19 +565,30 @@ const styles = StyleSheet.create({
     borderBottomColor: '#E2E8F0',
     flexShrink: 0,
     zIndex: 10,
+    gap: 6,
+  },
+  mobileTopBarCompact: {
+    paddingHorizontal: 10,
   },
   mobileTopLeft: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
+    minWidth: 0,
   },
   mobileTopLogoImg: {
-    width: 144,
-    height: 38,
+    width: 140,
+    height: 36,
+  },
+  mobileTopLogoImgCompact: {
+    width: 102,
+    height: 28,
   },
   mobileTopRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexShrink: 0,
   },
   officerDutyPill: {
     flexDirection: 'row',
@@ -565,6 +600,14 @@ const styles = StyleSheet.create({
     gap: 6,
     borderWidth: 1,
     borderColor: '#0D6E5F',
+    maxWidth: 112,
+  },
+  officerDutyPillCompact: {
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: 8,
+    gap: 4,
+    maxWidth: 90,
   },
   liveDot: {
     width: 6,
@@ -585,6 +628,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#F0FDF4',
     borderWidth: 1,
     borderColor: '#BBF7D0',
+  },
+  networkStatusPillCompact: {
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    gap: 3,
   },
   networkStatusPillOffline: {
     backgroundColor: '#FEF3C7',
@@ -646,10 +694,11 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   mobileNavItem: {
+    flex: 1,
+    minWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    minWidth: 54,
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
     paddingVertical: 5,
     borderRadius: 10,
     gap: 2,

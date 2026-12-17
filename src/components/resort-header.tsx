@@ -81,7 +81,7 @@ export function ResortHeader({ title, subtitle, rightElement }: ResortHeaderProp
 const styles = StyleSheet.create({
   headerContainer: {
     position: 'relative',
-    height: 84,
+    minHeight: 78,
     borderRadius: 16,
     overflow: 'hidden',
     shadowColor: '#000',
@@ -101,15 +101,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 10,
   },
   textColumn: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   titleText: {
-    fontSize: 17.5,
+    fontSize: 16.5,
     fontWeight: '900',
     color: '#ffffff',
     letterSpacing: -0.2,
@@ -123,5 +125,6 @@ const styles = StyleSheet.create({
   rightSlot: {
     alignItems: 'flex-end',
     justifyContent: 'center',
+    flexShrink: 0,
   },
 });

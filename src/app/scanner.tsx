@@ -2772,12 +2772,12 @@ const styles = StyleSheet.create({
   },
   identifiedLeftCol: {
     flex: 1.4,
-    minWidth: 280,
+    minWidth: 220,
     gap: 14,
   },
   identifiedRightCol: {
     flex: 1,
-    minWidth: 280,
+    minWidth: 220,
     gap: 12,
   },
   vehicleDataCardGreenLeft: {

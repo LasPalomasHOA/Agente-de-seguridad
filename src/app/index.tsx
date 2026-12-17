@@ -10,6 +10,7 @@ import {
   Platform,
   RefreshControl,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -36,7 +37,7 @@ const RESORT_SLIDES = [
 ];
 
 // Isolated memoized clock to prevent re-rendering the entire dashboard 60 times/min
-const LiveClock = React.memo(function LiveClock() {
+const LiveClock = React.memo(function LiveClock({ compact }: { compact?: boolean }) {
   const [currentTime, setCurrentTime] = useState(() => {
     const now = new Date();
     return now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
@@ -51,9 +52,11 @@ const LiveClock = React.memo(function LiveClock() {
   }, []);
 
   return (
-    <View style={styles.liveClockBadge}>
+    <View style={[styles.liveClockBadge, compact && styles.liveClockBadgeCompact]}>
       <View style={styles.liveGreenDot} />
-      <ThemedText style={styles.liveClockText}>{currentTime} &bull; En Servicio</ThemedText>
+      <ThemedText style={[styles.liveClockText, compact && { fontSize: 10.5 }]} numberOfLines={1}>
+        {compact ? currentTime : `${currentTime} • En Servicio`}
+      </ThemedText>
     </View>
   );
 });
@@ -69,6 +72,8 @@ export default function HomeDashboard() {
     descargarSnapshotOffline,
   } = useMobile();
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const isCompact = width < 390;
   const [snapshotStatusMsg, setSnapshotStatusMsg] = useState<string | null>(null);
 
   const { refreshing, syncState, syncMessage, handleRefresh } = useSocialRefresh({
@@ -186,7 +191,7 @@ export default function HomeDashboard() {
     <View style={{ flex: 1 }}>
       <SocialSyncPill state={syncState} message={syncMessage} />
       <ScrollView
-        contentContainerStyle={styles.scrollContainer}
+        contentContainerStyle={[styles.scrollContainer, isCompact && { paddingHorizontal: 12, gap: 11 }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -215,52 +220,53 @@ export default function HomeDashboard() {
             style={StyleSheet.absoluteFill}
           />
 
-          <View style={styles.heroBannerContent}>
+          <View style={[styles.heroBannerContent, isCompact && { paddingHorizontal: 12, gap: 8 }]}>
             {/* Left: Dynamic Officer Photo Avatar + Info */}
-            <View style={styles.heroLeftCol}>
+            <View style={[styles.heroLeftCol, isCompact && { gap: 8 }]}>
               <View style={styles.heroAvatarWrap}>
                 <Image
                   source={{ uri: agenteActual.avatarUrl || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&q=80&w=200' }}
-                  style={styles.heroAvatarImg}
+                  style={[styles.heroAvatarImg, isCompact && { width: 38, height: 38, borderRadius: 10 }]}
                   cachePolicy="memory-disk"
                 />
                 <View style={styles.heroLiveDot} />
               </View>
 
               <View style={styles.heroTextCol}>
-                <ThemedText style={styles.heroWelcomeTitle}>
+                <ThemedText style={[styles.heroWelcomeTitle, isCompact && { fontSize: 15.5 }]} numberOfLines={1}>
                   Bienvenido, {firstName}
                 </ThemedText>
-                <ThemedText style={styles.heroWelcomeSubtitle} numberOfLines={1}>
+                <ThemedText style={[styles.heroWelcomeSubtitle, isCompact && { fontSize: 10.5 }]} numberOfLines={1}>
                   {agenteActual.turno} &bull; {agenteActual.zona}
                 </ThemedText>
               </View>
             </View>
 
             {/* Right: Real-time Live Clock Pill */}
-            <LiveClock />
+            <LiveClock compact={isCompact} />
           </View>
         </View>
 
         {/* ─── 2. BALANCED 2 HERO ACTION CARDS ─── */}
-        <View style={styles.heroActionsRow}>
+        <View style={[styles.heroActionsRow, isCompact && { gap: 10 }]}>
           {/* Card 1: Emerald QR Scanner */}
           <Pressable
             onPress={() => router.push('/scanner')}
             style={({ pressed }) => [
               styles.heroActionCardGreen,
+              isCompact && styles.heroActionCardCompact,
               pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
             ]}
           >
-            <View style={styles.heroActionIconBoxGreen}>
-              <Ionicons name="qr-code" size={28} color="#ffffff" />
+            <View style={[styles.heroActionIconBoxGreen, isCompact && styles.heroActionIconBoxCompact]}>
+              <Ionicons name="qr-code" size={isCompact ? 22 : 28} color="#ffffff" />
             </View>
             <View style={styles.heroActionTextBox}>
-              <ThemedText style={styles.heroActionTitleGreen}>
+              <ThemedText style={[styles.heroActionTitleGreen, isCompact && { fontSize: 12 }]}>
                 INICIAR ESCANEO QR
               </ThemedText>
-              <ThemedText style={styles.heroActionSubtitleGreen}>
-                Detección de corbatines vehiculares
+              <ThemedText style={[styles.heroActionSubtitleGreen, isCompact && { fontSize: 10 }]}>
+                Detección de corbatines
               </ThemedText>
             </View>
           </Pressable>
@@ -270,18 +276,19 @@ export default function HomeDashboard() {
             onPress={() => setShowManualInput(!showManualInput)}
             style={({ pressed }) => [
               styles.heroActionCardNavy,
+              isCompact && styles.heroActionCardCompact,
               pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
             ]}
           >
-            <View style={styles.heroActionIconBoxNavy}>
-              <Ionicons name="keypad" size={26} color="#38BDF8" />
+            <View style={[styles.heroActionIconBoxNavy, isCompact && styles.heroActionIconBoxCompact]}>
+              <Ionicons name="keypad" size={isCompact ? 21 : 26} color="#38BDF8" />
             </View>
             <View style={styles.heroActionTextBox}>
-              <ThemedText style={styles.heroActionTitleNavy}>
+              <ThemedText style={[styles.heroActionTitleNavy, isCompact && { fontSize: 12 }]}>
                 INGRESO MANUAL
               </ThemedText>
-              <ThemedText style={styles.heroActionSubtitleNavy}>
-                Búsqueda por número o placas
+              <ThemedText style={[styles.heroActionSubtitleNavy, isCompact && { fontSize: 10 }]}>
+                Número o placas
               </ThemedText>
             </View>
           </Pressable>
@@ -323,20 +330,20 @@ export default function HomeDashboard() {
         )}
 
       {/* ─── RESPALDO OFFLINE PARA RECORRIDOS ─── */}
-      <View style={styles.offlinePackCard}>
-        <View style={styles.offlinePackLeft}>
-          <View style={[styles.offlinePackIconBox, !snapshotMeta && { backgroundColor: '#FEF3C7' }]}>
+      <View style={[styles.offlinePackCard, isCompact && { paddingHorizontal: 11, paddingVertical: 10, gap: 8 }]}>
+        <View style={[styles.offlinePackLeft, isCompact && { gap: 8 }]}>
+          <View style={[styles.offlinePackIconBox, isCompact && { width: 34, height: 34 }, !snapshotMeta && { backgroundColor: '#FEF3C7' }]}>
             <Ionicons
               name={snapshotMeta ? 'cloud-done' : 'cloud-download'}
-              size={20}
+              size={isCompact ? 18 : 20}
               color={snapshotMeta ? '#0D6E5F' : '#D97706'}
             />
           </View>
-          <View style={{ flex: 1 }}>
-            <ThemedText style={styles.offlinePackTitle}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <ThemedText style={[styles.offlinePackTitle, isCompact && { fontSize: 12.5 }]} numberOfLines={1}>
               Respaldo para Recorridos
             </ThemedText>
-            <ThemedText style={styles.offlinePackSubtitle} numberOfLines={2}>
+            <ThemedText style={[styles.offlinePackSubtitle, isCompact && { fontSize: 10.5 }]} numberOfLines={2}>
               {snapshotStatusMsg
                 ? snapshotStatusMsg
                 : snapshotMeta
@@ -351,6 +358,7 @@ export default function HomeDashboard() {
           disabled={isUpdatingSnapshot}
           style={({ pressed }) => [
             styles.offlinePackBtn,
+            isCompact && { minWidth: 86, paddingHorizontal: 10, paddingVertical: 8 },
             isUpdatingSnapshot && { opacity: 0.7 },
             pressed && { opacity: 0.88, transform: [{ scale: 0.97 }] },
           ]}
@@ -646,7 +654,7 @@ const styles = StyleSheet.create({
   },
   heroBannerContainer: {
     position: 'relative',
-    height: 84,
+    minHeight: 80,
     borderRadius: 16,
     overflow: 'hidden',
     shadowColor: '#000',
@@ -667,6 +675,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
+    paddingVertical: 12,
     gap: 12,
   },
   heroLeftCol: {
@@ -674,6 +683,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     flex: 1,
+    minWidth: 0,
   },
   heroAvatarWrap: {
     position: 'relative',
@@ -698,6 +708,7 @@ const styles = StyleSheet.create({
   },
   heroTextCol: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   heroWelcomeTitle: {
@@ -721,6 +732,13 @@ const styles = StyleSheet.create({
     gap: 6,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.2)',
+    flexShrink: 0,
+  },
+  liveClockBadgeCompact: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    gap: 5,
+    borderRadius: 8,
   },
   liveGreenDot: {
     width: 6,
@@ -740,7 +758,7 @@ const styles = StyleSheet.create({
   },
   heroActionCardGreen: {
     flex: 1,
-    minWidth: 180,
+    minWidth: 145,
     backgroundColor: '#0D6E5F',
     borderRadius: 16,
     paddingVertical: 18,
@@ -754,6 +772,12 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 4,
   },
+  heroActionCardCompact: {
+    paddingVertical: 13,
+    paddingHorizontal: 11,
+    gap: 9,
+    borderRadius: 14,
+  },
   heroActionIconBoxGreen: {
     width: 46,
     height: 46,
@@ -761,9 +785,16 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.18)',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
+  },
+  heroActionIconBoxCompact: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
   },
   heroActionTextBox: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   heroActionTitleGreen: {
@@ -779,7 +810,7 @@ const styles = StyleSheet.create({
   },
   heroActionCardNavy: {
     flex: 1,
-    minWidth: 180,
+    minWidth: 145,
     backgroundColor: '#1E293B',
     borderRadius: 16,
     paddingVertical: 18,
@@ -800,6 +831,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(56, 189, 248, 0.15)',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   heroActionTitleNavy: {
     color: '#ffffff',
